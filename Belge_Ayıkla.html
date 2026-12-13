@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Belge Ayıkla</title>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      background: #f9fafb;
+      color: #1f2937;
+      margin: 0;
+      padding: 12px;
+    }
+    .box {
+      max-width: 860px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    h1 { font-size: 19px; margin: 0 0 6px; line-height: 1.3; }
+    p { color: #4b5563; font-size: 13.5px; margin: 0 0 14px; line-height: 1.45; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .controls .full-btn {
+      grid-column: 1 / -1;
+    }
+    button, label.btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #111827;
+      color: #fff;
+      border: none;
+      padding: 12px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      min-height: 44px;
+      width: 100%;
+    }
+    button.secondary, label.btn.secondary {
+      background: #f3f4f6;
+      color: #111827;
+      border: 1px solid #d1d5db;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    input[type="file"] { display: none; }
+
+    .name-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .name-row label { font-size: 13px; font-weight: 700; color: #374151; }
+    .name-row input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      font-size: 15px;
+      color: #111827;
+      background: #fff;
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 14px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      max-height: 240px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background: #fff;
+    }
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid #f3f4f6;
+      font-size: 13px;
+    }
+    li span:first-child {
+      word-break: break-word;
+      line-height: 1.35;
+    }
+    li span:last-child {
+      white-space: nowrap;
+      color: #6b7280;
+      font-size: 12px;
+    }
+    li:last-child { border-bottom: none; }
+
+    .status {
+      font-size: 13px;
+      color: #374151;
+      background: #f3f4f6;
+      padding: 10px 12px;
+      border-radius: 8px;
+      line-height: 1.4;
+    }
+
+    .extract-panel {
+      display: none;
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .extract-header {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: #111827;
+    }
+    .extract-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .extract-actions button {
+      padding: 8px 8px;
+      font-size: 12px;
+      min-height: 38px;
+    }
+    .pages-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 68vh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px;
+      margin-bottom: 12px;
+    }
+    .page-card {
+      background: #fff;
+      border: 2px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      user-select: none;
+    }
+    .page-card.selected {
+      border-color: #111827;
+      background: #eff6ff;
+    }
+    .page-badge {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #111827;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .page-check {
+      width: 24px;
+      height: 24px;
+      border: 2px solid #9ca3af;
+      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      background: #fff;
+    }
+    .page-card.selected .page-check {
+      background: #111827;
+      color: #fff;
+      border-color: #111827;
+    }
+    .page-card canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+    }
+    .extract-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .extract-btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .viewer-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.85);
+      z-index: 999;
+      padding: 12px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .viewer-box {
+      max-width: 900px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .viewer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 10px;
+    }
+    .viewer-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #111827;
+      word-break: break-word;
+    }
+    .viewer-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .viewer-actions button {
+      width: auto;
+      min-height: 38px;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+    .viewer-pages {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 75vh;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .viewer-pages canvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+    }
+
+    @media (min-width: 640px) {
+      body { padding: 24px; }
+      .box { padding: 20px; }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      button, label.btn {
+        width: auto;
+        padding: 10px 16px;
+        min-height: 40px;
+      }
+      .name-row {
+        flex-direction: row;
+        align-items: center;
+      }
+      .name-row label { white-space: nowrap; }
+      .extract-header {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .extract-actions {
+        display: flex;
+        flex-wrap: wrap;
+      }
+      .extract-footer {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .extract-btn-group {
+        display: flex;
+      }
+      .extract-footer button {
+        width: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Belge Ayıkla</h1>
+    <p>Bir klasör veya PDF dosyaları seçin; içindeki tüm PDF dosyaları tek dosyada birleştirilir veya sayfa ayıklanır.</p>
+    <div class="controls">
+      <label class="btn" for="folderInput">Klasör Seç</label>
+      <input id="folderInput" type="file" webkitdirectory directory multiple />
+      <label class="btn secondary" for="fileInput">Dosya Seç</label>
+      <input id="fileInput" type="file" accept=".pdf,application/pdf" multiple />
+      <label class="btn secondary" for="extractInput">Sayfa Ayıkla</label>
+      <input id="extractInput" type="file" accept=".pdf,application/pdf" />
+      <button id="sortBtn" class="secondary" type="button">A-Z Sırala</button>
+      <button id="clearBtn" class="secondary" type="button">Temizle</button>
+      <button id="openMergedBtn" class="secondary" type="button" disabled>İndirmeden Aç</button>
+      <button id="mergeBtn" class="full-btn" type="button" disabled>PDF'leri Birleştir</button>
+    </div>
+
+    <div id="extractPanel" class="extract-panel">
+      <div class="extract-header">
+        <span id="extractFileInfo">Dosya seçilmedi</span>
+        <div class="extract-actions">
+          <button id="selectAllPagesBtn" class="secondary" type="button">Tümünü Seç</button>
+          <button id="clearPagesBtn" class="secondary" type="button">Seçimi Kaldır</button>
+          <button id="closeExtractBtn" class="secondary" type="button">Kapat</button>
+        </div>
+      </div>
+      <div id="pagesGrid" class="pages-grid"></div>
+      <div class="extract-footer">
+        <span id="selectedPagesSummary" style="font-size: 13px; color: #374151;">Seçili sayfa yok</span>
+        <div class="extract-btn-group">
+          <button id="extractOpenBtn" class="secondary" type="button" disabled>İndirmeden Aç</button>
+          <button id="extractSaveBtn" type="button" disabled>Seçili Sayfaları PDF Yap</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="name-row">
+      <label for="outputName">Çıktı Dosya Adı:</label>
+      <input id="outputName" type="text" value="birlesmis_klasor" placeholder="Dosya adını yazın" />
+    </div>
+    <ul id="fileList"><li>Henüz klasör veya dosya seçilmedi.</li></ul>
+    <div id="status" class="status">Hazır.</div>
+  </div>
+
+  <div id="viewerModal" class="viewer-modal">
+    <div class="viewer-box">
+      <div class="viewer-top">
+        <span id="viewerTitle" class="viewer-title">PDF Önizleme</span>
+        <div class="viewer-actions">
+          <button id="viewerDownloadBtn" type="button">İndir</button>
+          <button id="viewerCloseBtn" class="secondary" type="button">Kapat</button>
+        </div>
+      </div>
+      <div id="viewerPages" class="viewer-pages"></div>
+    </div>
+  </div>
+
+  <script>
+    const { PDFDocument } = PDFLib;
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const folderInput = document.getElementById('folderInput');
+    const fileInput = document.getElementById('fileInput');
+    const extractInput = document.getElementById('extractInput');
+    const extractPanel = document.getElementById('extractPanel');
+    const extractFileInfo = document.getElementById('extractFileInfo');
+    const pagesGrid = document.getElementById('pagesGrid');
+    const selectedPagesSummary = document.getElementById('selectedPagesSummary');
+    const selectAllPagesBtn = document.getElementById('selectAllPagesBtn');
+    const clearPagesBtn = document.getElementById('clearPagesBtn');
+    const extractOpenBtn = document.getElementById('extractOpenBtn');
+    const extractSaveBtn = document.getElementById('extractSaveBtn');
+    const closeExtractBtn = document.getElementById('closeExtractBtn');
+    const fileListEl = document.getElementById('fileList');
+    const openMergedBtn = document.getElementById('openMergedBtn');
+    const mergeBtn = document.getElementById('mergeBtn');
+    const sortBtn = document.getElementById('sortBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const outputNameInput = document.getElementById('outputName');
+    const statusEl = document.getElementById('status');
+
+    const viewerModal = document.getElementById('viewerModal');
+    const viewerTitle = document.getElementById('viewerTitle');
+    const viewerPages = document.getElementById('viewerPages');
+    const viewerDownloadBtn = document.getElementById('viewerDownloadBtn');
+    const viewerCloseBtn = document.getElementById('viewerCloseBtn');
+
+    let pdfFiles = [];
+    let extractPdfDoc = null;
+    let extractSourceName = '';
+    let extractTotalPages = 0;
+    let selectedPageSet = new Set();
+    let currentViewerBytes = null;
+    let currentViewerFileName = 'belge.pdf';
+
+    function getFinalFileName(fallbackName) {
+      let rawName = outputNameInput.value.trim() || fallbackName;
+      rawName = rawName.replace(/[\\/:*?"<>|]/g, '_');
+      return rawName.toLowerCase().endsWith('.pdf') ? rawName : `${rawName}.pdf`;
+    }
+
+    function downloadBytes(bytes, fileName) {
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function openPdfWithoutDownload(bytes, fileName) {
+      currentViewerBytes = bytes;
+      currentViewerFileName = fileName;
+      viewerTitle.textContent = fileName;
+      viewerPages.innerHTML = '<div style="font-size:13px; color:#374151;">Sayfalar açılıyor...</div>';
+      viewerModal.style.display = 'block';
+
+      try {
+        const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) });
+        const pdfJsDoc = await loadingTask.promise;
+        viewerPages.innerHTML = '';
+
+        for (let pageNum = 1; pageNum <= pdfJsDoc.numPages; pageNum++) {
+          const page = await pdfJsDoc.getPage(pageNum);
+          const viewport = page.getViewport({ scale: 1.5 });
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          viewerPages.appendChild(canvas);
+        }
+      } catch (err) {
+        viewerPages.innerHTML = `<div style="font-size:13px; color:#b91c1c;">Önizleme açılamadı: ${err.message}</div>`;
+      }
+    }
+
+    async function buildMergedPdfBytes() {
+      const mergedPdf = await PDFDocument.create();
+      for (const file of pdfFiles) {
+        const bytes = await file.arrayBuffer();
+        const srcPdf = await PDFDocument.load(bytes);
+        const pages = await mergedPdf.copyPages(srcPdf, srcPdf.getPageIndices());
+        pages.forEach(p => mergedPdf.addPage(p));
+      }
+      return await mergedPdf.save();
+    }
+
+    async function buildExtractedPdfBytes() {
+      const pageIndices = Array.from(selectedPageSet).sort((a, b) => a - b);
+      const newPdf = await PDFDocument.create();
+      const copiedPages = await newPdf.copyPages(extractPdfDoc, pageIndices);
+      copiedPages.forEach(p => newPdf.addPage(p));
+      return { bytes: await newPdf.save(), count: pageIndices.length };
+    }
+
+    viewerDownloadBtn.addEventListener('click', () => {
+      if (!currentViewerBytes) return;
+      downloadBytes(currentViewerBytes, currentViewerFileName);
+      statusEl.textContent = `Tamamlandı! ${currentViewerFileName} indirildi.`;
+    });
+
+    viewerCloseBtn.addEventListener('click', () => {
+      viewerModal.style.display = 'none';
+      viewerPages.innerHTML = '';
+      currentViewerBytes = null;
+    });
+
+    function renderList() {
+      if (!pdfFiles.length) {
+        fileListEl.innerHTML = '<li>Henüz klasör veya dosya seçilmedi.</li>';
+        mergeBtn.disabled = true;
+        openMergedBtn.disabled = true;
+        return;
+      }
+      fileListEl.innerHTML = pdfFiles
+        .map((f, i) => `<li><span>${i + 1}. ${f.webkitRelativePath || f.name}</span><span>${(f.size / 1024).toFixed(1)} KB</span></li>`)
+        .join('');
+      mergeBtn.disabled = false;
+      openMergedBtn.disabled = false;
+    }
+
+    function updateSelectedPagesUI() {
+      const sortedPages = Array.from(selectedPageSet).sort((a, b) => a - b);
+      document.querySelectorAll('.page-card').forEach(card => {
+        const idx = parseInt(card.dataset.pageIndex, 10);
+        const isSelected = selectedPageSet.has(idx);
+        card.classList.toggle('selected', isSelected);
+        card.querySelector('.page-check').textContent = isSelected ? '✓' : '';
+      });
+
+      if (!sortedPages.length) {
+        selectedPagesSummary.textContent = 'Seçili sayfa yok (tıklayarak seçin)';
+        extractSaveBtn.disabled = true;
+        extractOpenBtn.disabled = true;
+      } else {
+        const humanPages = sortedPages.map(i => i + 1).join(', ');
+        selectedPagesSummary.textContent = `Seçilen (${sortedPages.length} sayfa): ${humanPages}`;
+        extractSaveBtn.disabled = false;
+        extractOpenBtn.disabled = false;
+      }
+    }
+
+    extractInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        statusEl.textContent = 'PDF sayfaları yüksek çözünürlükte hazırlanıyor...';
+        pagesGrid.innerHTML = '';
+        selectedPageSet.clear();
+        updateSelectedPagesUI();
+
+        const bytes = await file.arrayBuffer();
+        extractPdfDoc = await PDFDocument.load(bytes);
+        extractTotalPages = extractPdfDoc.getPageCount();
+        extractSourceName = file.name.replace(/\.pdf$/i, '');
+
+        extractFileInfo.innerHTML = `<strong>${file.name}</strong> — Toplam <strong>${extractTotalPages}</strong> sayfa`;
+        outputNameInput.value = `${extractSourceName}_secili_sayfalar`;
+        extractPanel.style.display = 'block';
+
+        const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(bytes.slice(0)) });
+        const pdfJsDoc = await loadingTask.promise;
+
+        for (let pageNum = 1; pageNum <= extractTotalPages; pageNum++) {
+          const card = document.createElement('div');
+          card.className = 'page-card';
+          card.dataset.pageIndex = pageNum - 1;
+          card.innerHTML = `
+            <div class="page-badge">
+              <span>Sayfa ${pageNum} / ${extractTotalPages}</span>
+              <span class="page-check"></span>
+            </div>
+            <canvas></canvas>
+          `;
+          card.addEventListener('click', () => {
+            const idx = pageNum - 1;
+            if (selectedPageSet.has(idx)) {
+              selectedPageSet.delete(idx);
+            } else {
+              selectedPageSet.add(idx);
+            }
+            updateSelectedPagesUI();
+          });
+          pagesGrid.appendChild(card);
+
+          const page = await pdfJsDoc.getPage(pageNum);
+          const viewport = page.getViewport({ scale: 1.5 });
+          const canvas = card.querySelector('canvas');
+          const ctx = canvas.getContext('2d');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          await page.render({ canvasContext: ctx, viewport }).promise;
+        }
+
+        statusEl.textContent = `${file.name} açıldı. Ayıklamak istediğiniz sayfalara dokunun.`;
+      } catch (err) {
+        statusEl.textContent = 'PDF açılamadı: ' + err.message;
+      } finally {
+        extractInput.value = '';
+      }
+    });
+
+    selectAllPagesBtn.addEventListener('click', () => {
+      for (let i = 0; i < extractTotalPages; i++) selectedPageSet.add(i);
+      updateSelectedPagesUI();
+    });
+
+    clearPagesBtn.addEventListener('click', () => {
+      selectedPageSet.clear();
+      updateSelectedPagesUI();
+    });
+
+    extractOpenBtn.addEventListener('click', async () => {
+      if (!extractPdfDoc || !selectedPageSet.size) return;
+      try {
+        extractOpenBtn.disabled = true;
+        statusEl.textContent = 'Seçili sayfalar indirmeden açılıyor...';
+        const { bytes, count } = await buildExtractedPdfBytes();
+        const finalFileName = getFinalFileName(`${extractSourceName}_ayiklanan`);
+        await openPdfWithoutDownload(bytes, finalFileName);
+        statusEl.textContent = `${count} sayfa indirmeden açıldı (${finalFileName}).`;
+      } catch (err) {
+        statusEl.textContent = 'Hata: ' + err.message;
+      } finally {
+        extractOpenBtn.disabled = false;
+      }
+    });
+
+    extractSaveBtn.addEventListener('click', async () => {
+      if (!extractPdfDoc || !selectedPageSet.size) return;
+      try {
+        extractSaveBtn.disabled = true;
+        statusEl.textContent = 'Seçili sayfalar yeni PDF olarak hazırlanıyor...';
+        const { bytes, count } = await buildExtractedPdfBytes();
+        const finalFileName = getFinalFileName(`${extractSourceName}_ayiklanan`);
+        downloadBytes(bytes, finalFileName);
+        statusEl.textContent = `Tamamlandı! ${count} sayfa ayrıldı ve ${finalFileName} indirildi.`;
+      } catch (err) {
+        statusEl.textContent = 'Hata: ' + err.message;
+      } finally {
+        extractSaveBtn.disabled = false;
+      }
+    });
+
+    closeExtractBtn.addEventListener('click', () => {
+      extractPanel.style.display = 'none';
+      pagesGrid.innerHTML = '';
+      selectedPageSet.clear();
+      extractPdfDoc = null;
+      extractSourceName = '';
+      extractTotalPages = 0;
+      statusEl.textContent = 'Sayfa ayıklama paneli kapatıldı.';
+    });
+
+    folderInput.addEventListener('change', (e) => {
+      const allFiles = Array.from(e.target.files);
+      if (allFiles.length && allFiles[0].webkitRelativePath) {
+        const folderName = allFiles[0].webkitRelativePath.split('/')[0];
+        if (folderName) outputNameInput.value = folderName;
+      }
+      pdfFiles = allFiles.filter(f => f.name.toLowerCase().endsWith('.pdf'));
+      pdfFiles.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+      renderList();
+      statusEl.textContent = pdfFiles.length ? `${pdfFiles.length} PDF dosyası bulundu.` : 'Seçilen klasörde PDF dosyası bulunamadı.';
+      folderInput.value = '';
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const selectedPdfs = Array.from(e.target.files).filter(f => f.name.toLowerCase().endsWith('.pdf'));
+      if (selectedPdfs.length) {
+        const existingKeys = new Set(pdfFiles.map(f => `${f.name}_${f.size}_${f.lastModified}`));
+        const uniqueNew = selectedPdfs.filter(f => !existingKeys.has(`${f.name}_${f.size}_${f.lastModified}`));
+        pdfFiles = [...pdfFiles, ...uniqueNew];
+        if (!outputNameInput.value.trim() || outputNameInput.value === 'birlesmis_klasor') {
+          outputNameInput.value = selectedPdfs[0].name.replace(/\.pdf$/i, '') + '_birlesmis';
+        }
+      }
+      renderList();
+      statusEl.textContent = `Toplam ${pdfFiles.length} PDF dosyası listede.`;
+      fileInput.value = '';
+    });
+
+    sortBtn.addEventListener('click', () => {
+      pdfFiles.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+      renderList();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      pdfFiles = [];
+      folderInput.value = '';
+      fileInput.value = '';
+      extractInput.value = '';
+      extractPanel.style.display = 'none';
+      pagesGrid.innerHTML = '';
+      selectedPageSet.clear();
+      extractPdfDoc = null;
+      outputNameInput.value = 'birlesmis_klasor';
+      renderList();
+      statusEl.textContent = 'Liste temizlendi. Hazır.';
+    });
+
+    openMergedBtn.addEventListener('click', async () => {
+      try {
+        openMergedBtn.disabled = true;
+        statusEl.textContent = 'Birleştirilmiş PDF indirmeden açılıyor...';
+        const mergedBytes = await buildMergedPdfBytes();
+        const finalFileName = getFinalFileName('birlesmis_klasor');
+        await openPdfWithoutDownload(mergedBytes, finalFileName);
+        statusEl.textContent = `${finalFileName} indirmeden açıldı.`;
+      } catch (err) {
+        statusEl.textContent = 'Hata oluştu: ' + err.message;
+      } finally {
+        openMergedBtn.disabled = false;
+      }
+    });
+
+    mergeBtn.addEventListener('click', async () => {
+      try {
+        mergeBtn.disabled = true;
+        statusEl.textContent = 'Birleştiriliyor...';
+        const mergedBytes = await buildMergedPdfBytes();
+        const finalFileName = getFinalFileName('birlesmis_klasor');
+        downloadBytes(mergedBytes, finalFileName);
+        statusEl.textContent = `Tamamlandı! ${finalFileName} indirildi.`;
+      } catch (err) {
+        statusEl.textContent = 'Hata oluştu: ' + err.message;
+      } finally {
+        mergeBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
