@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title></title>
+    <script src="https://cdn.jsdelivr.net/npm/html-docx-js@0.3.1/dist/html-docx.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-hover: #1e40af;
+            --secondary: #475569;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text: #0f172a;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); display: flex; min-height: 100vh; position: relative; }
+        .sidebar {
+            width: 300px;
+            background-color: #0f172a;
+            color: white;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+        }
+        .sidebar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #334155;
+            padding-bottom: 10px;
+        }
+        .sidebar h2 { font-size: 1.1rem; color: #94a3b8; margin: 0; }
+        .close-sidebar-btn {
+            display: none;
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0 5px;
+        }
+        .new-btn { background: #22c55e; color: white; border: none; padding: 12px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; transition: 0.2s; }
+        .new-btn:hover { background: #16a34a; }
+        .report-list { list-style: none; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+        .report-item { background: #1e293b; padding: 12px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; border: 1px solid #334155; transition: 0.2s; }
+        .report-item:hover, .report-item.active { background: #334155; border-color: #3b82f6; }
+        .report-item .info { display: flex; flex-direction: column; gap: 2px; }
+        .report-item .id-tag { font-size: 0.75rem; background: #3b82f6; color: white; padding: 2px 6px; border-radius: 4px; width: fit-content; }
+        .report-item .title { font-weight: 600; font-size: 0.9rem; }
+        .report-item .delete-btn { background: transparent; border: none; color: #ef4444; font-size: 1.1rem; cursor: pointer; padding: 4px; }
+        .mobile-toggle-btn {
+            display: none;
+            background: #0f172a;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.9rem;
+            align-items: center;
+            gap: 6px;
+        }
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 999;
+        }
+        .main-content { flex: 1; padding: 30px; overflow-y: auto; max-width: 1200px; margin: 0 auto; width: 100%; }
+        .header-actions { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; background: white; padding: 16px 24px; border-radius: 8px; border: 1px solid var(--border); flex-wrap: wrap; gap: 12px; }
+        .action-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn { padding: 10px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; border: none; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-word { background: #2b579a; color: white; }
+        .btn-word:hover { background: #1e3e6e; }
+        .btn-add-more { background: #16a34a; color: white; }
+        .btn-add-more:hover { background: #15803d; }
+        .btn-custom { background: #0284c7; color: white; font-size: 0.8rem; padding: 6px 10px; }
+        .btn-custom:hover { background: #0369a1; }
+        .btn-warning { background: #d97706; color: white; font-size: 0.8rem; padding: 6px 10px; }
+        .btn-warning:hover { background: #b45309; }
+        .btn-danger { background: #dc2626; color: white; font-size: 0.8rem; padding: 6px 10px; }
+        .btn-danger:hover { background: #b91c1c; }
+        .card { background: var(--card); border-radius: 8px; border: 1px solid var(--border); padding: 24px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .card-header-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 2px solid var(--bg); padding-bottom: 8px; flex-wrap: wrap; gap: 10px; }
+        .card-title { font-size: 1.1rem; color: var(--primary); font-weight: 700; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group.full-width { grid-column: 1 / -1; }
+        label { font-size: 0.85rem; font-weight: 600; color: #475569; }
+        input, select, textarea { padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; outline: none; transition: 0.2s; }
+        input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(30,58,138,0.1); }
+        .template-box { background: #f0fdf4; border: 1px solid #bbf7d0; padding: 12px; border-radius: 6px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+        .template-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        .photo-buttons { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+        .file-label { flex: 1; min-width: 140px; background: #f1f5f9; border: 1px dashed #cbd5e1; padding: 10px; text-align: center; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-weight: 600; color: #475569; transition: 0.2s; }
+        .file-label:hover { background: #e2e8f0; }
+        .auto-save-toggle { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.85rem; color: #1e3a8a; font-weight: 600; background: #eff6ff; padding: 8px 12px; border-radius: 6px; border: 1px solid #bfdbfe; }
+        .auto-save-toggle input { width: 16px; height: 16px; cursor: pointer; }
+        .preview-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+        .preview-thumb { width: 85px; height: 85px; position: relative; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+        .preview-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .preview-thumb .remove-img { position: absolute; top: 2px; right: 2px; background: rgba(239,68,68,0.9); color: white; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .preview-thumb .download-img { position: absolute; bottom: 2px; right: 2px; background: rgba(30,58,138,0.9); color: white; border: none; border-radius: 4px; padding: 2px 5px; font-size: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .finding-card { background: white; border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 12px; display: flex; gap: 16px; align-items: flex-start; }
+        .finding-content { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+        .finding-meta { font-size: 0.85rem; color: #334155; }
+        .finding-actions { display: flex; gap: 6px; }
+        .edit-finding { background: #e0f2fe; color: #0284c7; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.8rem; }
+        .edit-finding:hover { background: #bae6fd; }
+        .delete-finding { background: #fee2e2; color: #dc2626; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.8rem; }
+        .delete-finding:hover { background: #fecaca; }
+        @media (max-width: 768px) {
+            .mobile-toggle-btn { display: inline-flex; }
+            .close-sidebar-btn { display: block; }
+            .sidebar {
+                position: fixed;
+                top: 0;
+                left: 0;
+                bottom: 0;
+                transform: translateX(-100%);
+            }
+            .sidebar.open {
+                transform: translateX(0);
+            }
+            .sidebar-overlay.active {
+                display: block;
+            }
+            .main-content { padding: 15px; }
+            .header-actions { flex-direction: column; align-items: flex-start; }
+            .action-btns { width: 100%; justify-content: space-between; }
+        }
+        #printArea { background: white; padding: 20px; display: none; color: #000; }
+        .print-container { width: 100%; max-width: 800px; margin: 0 auto; }
+        .print-header { text-align: center; border-bottom: 3px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 20px; }
+        .print-header h1 { font-size: 1.4rem; color: #1e3a8a; text-transform: uppercase; font-weight: 800; }
+        .report-meta-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        .report-meta-table td { border: 1px solid #1e3a8a; padding: 7px 10px; font-size: 0.85rem; }
+        .report-meta-table td.label { font-weight: bold; background: #e0f2fe; width: 30%; color: #1e3a8a; }
+        .print-section-title { font-size: 1rem; color: #1e3a8a; font-weight: bold; border-bottom: 2px solid #1e3a8a; padding-bottom: 4px; margin: 20px 0 12px 0; text-transform: uppercase; }
+        .print-finding-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 15px; page-break-inside: avoid; background: #fff; }
+        .print-finding-title { background: #1e3a8a; color: white; padding: 5px 8px; font-weight: bold; font-size: 0.85rem; margin-bottom: 8px; }
+        .print-finding-row { margin-bottom: 6px; font-size: 0.85rem; line-height: 1.35; }
+        .print-finding-row strong { color: #1e3a8a; display: inline-block; width: 160px; }
+        .print-img-container { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; justify-content: flex-start; }
+        .print-img-container img { max-width: 280px; max-height: 350px; width: auto; height: auto; object-fit: contain; background: #f8fafc; border: 2px solid #94a3b8; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .signature-section { display: flex; justify-content: space-between; margin-top: 40px; page-break-inside: avoid; }
+        .signature-box { width: 45%; border: 1px solid #1e3a8a; border-radius: 6px; padding: 12px; text-align: center; height: 120px; display: flex; flex-direction: column; justify-content: space-between; background: #f8fafc; }
+        .signature-title { font-weight: bold; font-size: 0.85rem; color: #1e3a8a; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; text-transform: uppercase; }
+        @media print {
+            @page {
+                size: A4;
+                margin: 15mm;
+                @top-left { content: none; }
+                @top-center { content: none; }
+                @top-right { content: none; }
+                @bottom-left { content: none; }
+                @bottom-center { content: none; }
+                @bottom-right {
+                    content: "Sayfa " counter(page);
+                    font-size: 9pt;
+                    font-family: 'Segoe UI', sans-serif;
+                    color: #555;
+                }
+            }
+            .sidebar, .mobile-toggle-btn, .header-actions, .card, h2.section-header, .finding-card { display: none !important; }
+            body { background: white; display: block; margin: 0; }
+            .main-content { padding: 0; max-width: 100%; }
+            #printArea { display: block !important; padding: 0; }
+        }
+    </style>
+<style>@media print{@page{size:A4;margin:0 14mm 18mm;@bottom-left{content:none}@bottom-center{content:none}@bottom-right{content:"Sayfa " counter(page);font-size:9pt;font-family:Segoe UI,Arial,sans-serif;color:#555}}#printArea{padding:0!important}}</style></head>
+<body>
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+    <div class="sidebar" id="sidebar">
+        <div>
+            <div class="sidebar-header">
+                <h2>RAPOR LİSTESİ</h2>
+                <button class="close-sidebar-btn" onclick="toggleSidebar()">&times;</button>
+            </div>
+            <button class="new-btn" onclick="createNewReport(); closeSidebarOnMobile();" style="margin-top: 15px;">➕ Yeni Rapor Aç</button>
+        </div>
+        <ul class="report-list" id="reportList"></ul>
+    </div>
+    <div class="main-content">
+        <div class="header-actions">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <button class="mobile-toggle-btn" onclick="toggleSidebar()">☰ Raporlar</button>
+                <div>
+                    <h1 style="font-size: 1.3rem; color: var(--primary);">SAHA DENETİM RAPORU</h1>
+                    <span id="activeReportIdDisplay" style="font-size: 0.85rem; color: #64748b; font-weight: 600;">ID: R-0001</span>
+                </div>
+            </div>
+            <div class="action-btns">
+                <button class="btn btn-primary" onclick="printReport()">🖨️ Yazdır / PDF</button>
+                <button class="btn btn-word" onclick="downloadWord()">📄 Word İndir</button>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-title">Rapor Üst Bilgileri</div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>Denetimi Yapan Firma (OSGB vb.)</label>
+                    <input type="text" id="denetimiYapanFirma" placeholder="Örn: TEPE OSGB" oninput="updateReportMeta()">
+                </div>
+                <div class="form-group">
+                    <label>Denetlenen Firma</label>
+                    <input type="text" id="denetlenenFirma" placeholder="Örn: FİRMA ADI" oninput="updateReportMeta()">
+                </div>
+                <div class="form-group full-width">
+                    <label>Firma Adresi</label>
+                    <input type="text" id="firmaAdresi" placeholder="Örn: İL / İLÇE - AÇIK ADRES" oninput="updateReportMeta()">
+                </div>
+                <div class="form-group">
+                    <label>Denetim Tarihi</label>
+                    <input type="date" id="denetimTarihi" onchange="updateReportMeta()">
+                </div>
+                <div class="form-group">
+                    <label>İş Güvenliği Uzmanı</label>
+                    <input type="text" id="isgUzmani" placeholder="Örn: AD SOYAD" oninput="updateReportMeta()">
+                </div>
+                <div class="form-group">
+                    <label>Uzmanlık Sınıfı</label>
+                    <input type="text" id="uzmanlikSinifi" placeholder="Örn: C SINIFI İŞ GÜVENLİĞİ UZMANI" oninput="updateReportMeta()">
+                </div>
+                <div class="form-group">
+                    <label>SGK Sicil No</label>
+                    <input type="text" id="sgkSicilNo" placeholder="Örn: 123456" oninput="updateReportMeta()">
+                </div>
+                <div class="form-group">
+                    <label>İşyeri Yetkilisi</label>
+                    <input type="text" id="isyeriYetkilisi" placeholder="Örn: Ad Soyad" oninput="updateReportMeta()">
+                </div>
+            </div>
+        </div>
+        <!-- Bulgu Formu -->
+        <div class="card">
+            <div class="card-header-flex">
+                <div class="card-title" id="formCardTitle">Bulgu / Uygunsuzluk Ekle</div>
+                <button type="button" class="btn btn-add-more" onclick="resetFindingForm()">➕ Yeni Bulgu Ekle (Formu Temizle)</button>
+            </div>
+            <!-- Özel Hazır Tespit Yönetim Alanı -->
+            <div class="template-box">
+                <div class="form-group">
+                    <label style="color: #166534;">⚡ Kayıtlı Hazır Şablonlar (Otomatik A-Z Sıralı)</label>
+                    <select id="templateSelect" onchange="loadTemplate(this.value)">
+                        <option value="">-- Hazır Şablon Seçmek İçin Tıklayın --</option>
+                    </select>
+                </div>
+                <div class="template-actions">
+                    <button type="button" class="btn btn-custom" onclick="saveCurrentAsTemplate()">💾 Yeni Şablon Olarak Kaydet</button>
+                    <button type="button" class="btn btn-warning" onclick="updateSelectedTemplate()">✏️ Seçili Şablonu Güncelle</button>
+                    <button type="button" class="btn btn-danger" onclick="deleteSelectedTemplate()">🗑️ Seçili Şablonu Sil</button>
+                </div>
+            </div>
+            <form id="findingForm" onsubmit="saveFinding(event)">
+                <input type="hidden" id="editingFindingId" value="">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Konum / Bölüm</label>
+                        <input type="text" id="konumBolum" required placeholder="Örn: ÜRETİM / DEPO">
+                    </div>
+                    <div class="form-group">
+                        <label>Termin Süresi / Giderilme Tarihi</label>
+                        <input type="text" id="terminSuresi" required placeholder="Örn: 3 Gün / Derhal">
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Tespit (Uygunsuzluk Açıklaması)</label>
+                        <textarea id="tespit" rows="2" required placeholder="Sahada gözlemlenen durumu yazınız..."></textarea>
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Alınması Gereken Önlem</label>
+                        <textarea id="oneri" rows="2" required placeholder="Alınması gereken düzeltici önlemi yazınız..."></textarea>
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Yasal Dayanak</label>
+                        <input type="text" id="mevzuat" placeholder="Örn: İlgili Yönetmelik Madde X">
+                    </div>
+                    <div class="form-group full-width">
+                        <label>Fotoğraf(lar) Ekle</label>
+                        <div class="photo-buttons">
+                            <label class="file-label">📷 Fotoğraf Çek <input type="file" accept="image/*" capture="environment" id="cameraInput" hidden onchange="handleImages(this.files, true)"></label>
+                            <label class="file-label">🖼️ Çoklu Fotoğraf Seç <input type="file" accept="image/*" multiple id="galleryInput" hidden onchange="handleImages(this.files, false)"></label>
+                            <label class="file-label" style="background:#e0f2fe; border-color:#38bdf8;">➕ Ek Fotoğraf Yükle <input type="file" accept="image/*" multiple id="extraGalleryInput" hidden onchange="handleImages(this.files, false)"></label>
+                        </div>
+                        <label class="auto-save-toggle">
+                            <input type="checkbox" id="autoSaveCameraPhoto" checked>
+                            <span>📲 Kamerayla çekilen fotoğrafları otomatik olarak telefona da kaydet</span>
+                        </label>
+                        <div class="preview-grid" id="imagePreview"></div>
+                    </div>
+                </div>
+                <div style="display:flex; gap:10px; margin-top:20px;">
+                    <button type="submit" id="saveFindingBtn" class="btn btn-primary" style="flex:1; justify-content: center; font-size:1rem; padding:12px;">💾 BULGUYU KAYDET VE LİSTEYE EKLE</button>
+                    <button type="button" id="cancelEditBtn" onclick="resetFindingForm()" class="btn" style="background:#cbd5e1; color:#334155; display:none;">İptal</button>
+                </div>
+            </form>
+        </div>
+        <h2 class="section-header" style="font-size: 1.1rem; margin-bottom: 12px; color: #334155;">Bu Rapora Eklenen Bulgular</h2>
+        <div id="findingsContainer"></div>
+        <div id="printArea">
+            <div class="print-container">
+                <div class="print-header">
+                    <h1>İŞ SAĞLIĞI VE GÜVENLİĞİ SAHA DENETİM RAPORU</h1>
+                    <p>Rapor Takip No: <span id="p_raporNo">R-0001</span> | Denetim Tarihi: <span id="p_denetimTarihi">-</span></p>
+                </div>
+                <table class="report-meta-table">
+                    <tr>
+                        <td class="label">Denetimi Yapan Firma:</td>
+                        <td id="p_denetimiYapanFirma">-</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Denetlenen Firma:</td>
+                        <td id="p_denetlenenFirma">-</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Firma Adresi:</td>
+                        <td id="p_firmaAdresi">-</td>
+                    </tr>
+                    <tr>
+                        <td class="label">İş Güvenliği Uzmanı:</td>
+                        <td id="p_isgUzmani">-</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Uzmanlık Sınıfı:</td>
+                        <td id="p_uzmanlikSinifi">-</td>
+                    </tr>
+                    <tr>
+                        <td class="label">SGK Sicil No:</td>
+                        <td id="p_sgkSicilNo">-</td>
+                    </tr>
+                    <tr>
+                        <td class="label">İşyeri Yetkilisi:</td>
+                        <td id="p_isyeriYetkilisi">-</td>
+                    </tr>
+                </table>
+                <div class="print-section-title">Tespit Edilen Uygunsuzluklar ve Düzeltici Faaliyetler</div>
+                <div id="printFindingsContainer"></div>
+                <div class="signature-section">
+                    <div class="signature-box">
+                        <div class="signature-title">İŞ GÜVENLİĞİ UZMANI</div>
+                        <div style="font-size: 0.8rem; color: #555;">İmza</div>
+                    </div>
+                    <div class="signature-box">
+                        <div class="signature-title">İŞVEREN / İŞVEREN VEKİLİ</div>
+                        <div style="font-size: 0.8rem; color: #555;">(Kaşe - İmza)</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('active');
+        }
+        function closeSidebarOnMobile() {
+            if (window.innerWidth <= 768) {
+                toggleSidebar();
+            }
+        }
+        // --- INDEXEDDB İLE YÜKSEK KAPASİTELİ VE KALICI DEPOLAMA ---
+        const DB_NAME = 'ISG_Saha_Denetim_DB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'app_data';
+        let db = null;
+        function initDB() {
+            return new Promise((resolve) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onupgradeneeded = (e) => {
+                    const database = e.target.result;
+                    if (!database.objectStoreNames.contains(STORE_NAME)) {
+                        database.createObjectStore(STORE_NAME);
+                    }
+                };
+                request.onsuccess = (e) => {
+                    db = e.target.result;
+                    resolve(db);
+                };
+                request.onerror = (e) => {
+                    console.error("IndexedDB açılamadı:", e);
+                    resolve(null);
+                };
+            });
+        }
+        function dbGet(key) {
+            return new Promise((resolve) => {
+                if (!db) {
+                    const val = localStorage.getItem(key);
+                    return resolve(val ? JSON.parse(val) : null);
+                }
+                try {
+                    const tx = db.transaction(STORE_NAME, 'readonly');
+                    const store = tx.objectStore(STORE_NAME);
+                    const req = store.get(key);
+                    req.onsuccess = () => resolve(req.result !== undefined ? req.result : null);
+                    req.onerror = () => resolve(null);
+                } catch (err) {
+                    resolve(null);
+                }
+            });
+        }
+        function dbSet(key, value) {
+            return new Promise((resolve) => {
+                if (!db) {
+                    try {
+                        localStorage.setItem(key, JSON.stringify(value));
+                    } catch (e) {
+                        alert("Depolama alanı uyarısı: Tarayıcı hafızası doldu.");
+                    }
+                    return resolve();
+                }
+                try {
+                    const tx = db.transaction(STORE_NAME, 'readwrite');
+                    const store = tx.objectStore(STORE_NAME);
+                    store.put(value, key);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => resolve();
+                } catch (err) {
+                    resolve();
+                }
+            });
+        }
+        async function requestPersistentStorage() {
+            if (navigator.storage && navigator.storage.persist) {
+                try {
+                    await navigator.storage.persist();
+                } catch (e) {}
+            }
+        }
+        let customTemplates = [];
+        const PRESET_TEMPLATES = [{"name": "Alçak tavan", "konum": "", "termin": "", "tespit": "Alçak tavan bulunan bölgelerde çalışanları ve ziyaretçileri uyarmaya yönelik uyarı levhasının bulunmadığı tespit edilmiştir.", "oneri": "Alçak tavan bulunan alanlara, baş çarpması riskine karşı kolayca görülebilecek ve mevzuata uygun alçak tavan uyarı levhaları yerleştirilmelidir.", "mevzuat": "Güvenlik ve Sağlık İşaretleri Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Duman dedektörü", "konum": "", "termin": "", "tespit": "İş yerinde yangın algılama ve uyarı sisteminin bulunmadığı tespit edilmiştir.", "oneri": "İş yerinin kullanım amacı, büyüklüğü ve yangın riskleri dikkate alınarak uygun özellikte yangın algılama ve uyarı sistemi kurulmalıdır. Sistem; gerekli noktalara yerleştirilecek duman ve/veya ısı dedektörleri ile sesli ve görsel uyarı ekipmanlarını içermeli, düzenli olarak test ve bakımları yapılmalıdır.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Kaydırmaz bant", "konum": "", "termin": "", "tespit": "Merdiven basamaklarında kayma ve düşme riskini önlemeye yönelik kaydırmaz bant uygulamasının bulunmadığı tespit edilmiştir.", "oneri": "Merdiven basamaklarına uygun özellikte kaydırmaz bant uygulanmalı, çalışanların güvenli geçişi sağlanmalıdır. Kaydırmaz bantların zaman içerisinde deforme olması durumunda yenilenmesi gerekmektedir.", "mevzuat": "İşyeri Bina ve Eklentilerinde Alınacak Sağlık ve Güvenlik Önlemlerine İlişkin Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Raf ve dolapların devrilmeye karşı sabitlenmediği", "konum": "", "termin": "", "tespit": "İş yerinde bulunan raf ve dolapların devrilmeye karşı sabitlenmediği tespit edilmiştir.", "oneri": "Tüm raf ve dolaplar, devrilme ve düşme riskini önlemek amacıyla uygun bağlantı elemanları kullanılarak duvara veya zemine sağlam şekilde sabitlenmelidir.", "mevzuat": "İşyeri Bina ve Eklentilerinde Alınacak Sağlık ve Güvenlik Önlemlerine İlişkin Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Yangın söndürme cihazlarının bulunduğu noktalarda yangın…", "konum": "", "termin": "", "tespit": "Yangın söndürme cihazlarının bulunduğu noktalarda yangın tüpü yerini belirten uyarı ve işaret levhalarının bulunmadığı tespit edilmiştir.", "oneri": "Yangın söndürme cihazlarının bulunduğu noktalara, uzaktan kolayca görülebilecek ve mevzuata uygun yangın tüpü işaret levhaları yerleştirilmelidir.", "mevzuat": "Güvenlik ve Sağlık İşaretleri Yönetmeliği, Binaların Yangından Korunması Hakkında Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Acil çıkış yönünü gösteren acil çıkış levhasının bulunmadığı", "konum": "", "termin": "", "tespit": "İş yerinde acil çıkış yönünü gösteren acil çıkış levhasının bulunmadığı tespit edilmiştir.", "oneri": "Acil çıkış kapılarına ve tahliye güzergâhlarına, kolayca görülebilecek şekilde mevzuata uygun, aydınlatmalı veya fotolüminesan özellikli acil çıkış yönlendirme levhaları yerleştirilmelidir.", "mevzuat": "Güvenlik ve Sağlık İşaretleri Yönetmeliği, Binaların Yangından Korunması Hakkında Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Elektrik panosunun metal kapak kısmında topraklama bağlantısının bulunmadığı", "konum": "", "termin": "", "tespit": "Elektrik panosunun metal kapak kısmında topraklama bağlantısının bulunmadığı tespit edilmiştir.", "oneri": "Elektrik panosunun metal kapağı uygun iletken kesitine sahip topraklama bağlantısı ile ana topraklama sistemine bağlanmalı, bağlantının sürekliliği yetkili elektrik personeli tarafından kontrol ve test edilmelidir.", "mevzuat": "Elektrik Tesislerinde Topraklamalar Yönetmeliği, Elektrik İç Tesisleri Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Elektrik kablolarının açıkta olduğu ve dış etkenlere,…", "konum": "", "termin": "", "tespit": "İş yerinde bulunan elektrik kablolarının açıkta olduğu ve dış etkenlere, mekanik hasara ve olası elektriksel tehlikelere karşı yeterli koruma altında olmadığı tespit edilmiştir.", "oneri": "Açıkta bulunan elektrik kabloları uygun kablo kanalı, spiral boru veya koruyucu muhafaza içerisine alınmalı; kabloların mekanik darbelere ve dış etkenlere karşı korunması sağlanmalıdır.", "mevzuat": "Elektrik İç Tesisleri Yönetmeliği, Elektrik Tesislerinde Topraklamalar Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Elektrik panosu üzerinde elektrik tehlikesini belirten uyarı işaretinin bulunmadığı", "konum": "", "termin": "", "tespit": "Elektrik panosu üzerinde elektrik tehlikesini belirten uyarı işaretinin bulunmadığı tespit edilmiştir.", "oneri": "Elektrik panosu üzerine, elektrik çarpması ve yüksek gerilim tehlikesine karşı çalışanları uyarmak amacıyla mevzuata uygun, görünür ve dayanıklı elektrik tehlikesi uyarı levhası yerleştirilmelidir.", "mevzuat": "Güvenlik ve Sağlık İşaretleri Yönetmeliği, Elektrik İç Tesisleri Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Yangın merdiveninin aşağıya açılan veya uzanan bölümünün…", "konum": "", "termin": "", "tespit": "Yangın merdiveninin aşağıya açılan veya uzanan bölümünün altında tahliyeyi engelleyebilecek malzeme, ekipman ya da fiziksel engellerin bulunma riski olduğu tespit edilmiştir.", "oneri": "Yangın merdiveninin alt bölümü ve zemine ulaştığı tahliye alanı tamamen açık tutulmalı; merdivenin güvenli şekilde kullanılmasını ve tahliyenin kesintisiz gerçekleşmesini engelleyecek her türlü malzeme ve engel kaldırılmalıdır.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik, İşyerlerinde Acil Durumlar Hakkında Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Soğuk hava deposunda içeride mahsur kalma durumunda…", "konum": "", "termin": "", "tespit": "Soğuk hava deposunda içeride mahsur kalma durumunda kullanılabilecek acil durum alarm butonunun ve dışarıdan duyulabilecek sesli alarm sisteminin bulunmadığı tespit edilmiştir.", "oneri": "Soğuk hava deposunun içerisine çalışanların kolayca ulaşabileceği bir acil durum alarm butonu yerleştirilmeli ve bu butona bağlı, depo dışından duyulabilecek sesli alarm sistemi kurulmalıdır. Sistem düzenli olarak test edilerek çalışır durumda tutulmalıdır.", "mevzuat": "İşyeri Bina ve Eklentilerinde Alınacak Sağlık ve Güvenlik Önlemlerine İlişkin Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Soğuk hava deposunun zemin kaplamasının kaymayı önleyici…", "konum": "", "termin": "", "tespit": "Soğuk hava deposunun zemin kaplamasının kaymayı önleyici özellikte olmadığı ve çalışanlar açısından kayma ve düşme riski oluşturduğu tespit edilmiştir.", "oneri": "Soğuk hava deposunun zemini, nem ve buzlanma koşulları da dikkate alınarak kaymayı önleyici, dayanıklı ve kolay temizlenebilir uygun bir zemin kaplamasıyla düzenlenmelidir.", "mevzuat": "İşyeri Bina ve Eklentilerinde Alınacak Sağlık ve Güvenlik Önlemlerine İlişkin Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Kullanılan merdivenlerin ilgili CE ve güvenlik standartlarına uygunluğu doğrulanmamıştır.", "konum": "", "termin": "", "tespit": "İş yerinde kullanılan merdivenlerin ilgili CE ve güvenlik standartlarına uygunluğu doğrulanmamıştır.", "oneri": "Kullanılan merdivenler, kullanım amacına ve çalışma koşullarına uygun, güvenli ve ilgili standartlara uygun olmalıdır. Merdivenlerin sağlamlığı, basamakları, kaymayı önleyici ayakları ve genel fiziksel durumu düzenli olarak kontrol edilmelidir.", "mevzuat": "İş Ekipmanlarının Kullanımında Sağlık ve Güvenlik Şartları Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Elektrik panolarının önünde müdahale ve bakım işlemlerini…", "konum": "", "termin": "", "tespit": "Elektrik panolarının önünde müdahale ve bakım işlemlerini engelleyebilecek malzeme veya ekipman bulundurulma riski olduğu tespit edilmiştir.", "oneri": "Elektrik panolarının önü her zaman açık ve erişilebilir tutulmalı, pano önlerinde malzeme istiflenmesine veya geçişi engelleyecek eşya bulundurulmasına izin verilmemelidir. Elektrik panolarına güvenli müdahale için yeterli çalışma alanı bırakılmalıdır.", "mevzuat": "Elektrik İç Tesisleri Yönetmeliği, İşyeri Bina ve Eklentilerinde Alınacak Sağlık ve Güvenlik Önlemlerine İlişkin Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Acil çıkış kapılarının önünde tahliyeyi engelleyebilecek…", "konum": "", "termin": "", "tespit": "Acil çıkış kapılarının önünde tahliyeyi engelleyebilecek malzeme ve ekipmanların bulundurulma riski olduğu tespit edilmiştir.", "oneri": "Acil çıkış kapılarının önü ve tahliye güzergâhları her zaman açık ve engelsiz tutulmalı, bu alanlarda malzeme istiflenmesine veya geçişi engelleyecek eşya bulundurulmasına izin verilmemelidir.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik, İşyeri Bina ve Eklentilerinde Alınacak Sağlık ve Güvenlik Önlemlerine İlişkin Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Yangın söndürme tüpünün yıllık periyodik kontrol süresinin geçtiği", "konum": "", "termin": "", "tespit": "Yangın söndürme tüpünün yıllık periyodik kontrol süresinin geçtiği tespit edilmiştir.", "oneri": " - Yangın söndürme tüplerinin yıllık periyodik kontrolleri yetkili kişiler tarafından yaptırılmalı, kontrol ve bakım kayıtları güncel tutulmalıdır. - Yangın tüpleri çalışanların kolaylıkla ulaşabileceği, önü açık ve görünür noktalara yerleştirilmelidir. - Yangın tüpleri uygun askı aparatı veya sabitleme ekipmanı kullanılarak zeminden en fazla 90 cm yükseklikte sabitlenmelidir.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik"}, {"name": "Elektrik prizlerinin duvara sağlam şekilde sabitlenmediği", "konum": "", "termin": "", "tespit": "İş yerinde bulunan elektrik prizlerinin duvara sağlam şekilde sabitlenmediği tespit edilmiştir.", "oneri": "Prizler uygun montaj ekipmanları kullanılarak duvara sabitlenmeli, gevşek veya yerinden çıkmış prizlerin oluşturabileceği elektrik çarpması ve kısa devre riskleri ortadan kaldırılmalıdır.", "mevzuat": "Elektrik İç Tesisleri Yönetmeliği, Elektrik Tesislerinde Topraklamalar Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Elektrik kablolarının açıkta olduğu ve mekanik hasar,…", "konum": "", "termin": "", "tespit": "İş yerinde bulunan elektrik kablolarının açıkta olduğu ve mekanik hasar, elektrik çarpması ve kısa devre riski oluşturduğu tespit edilmiştir.", "oneri": "Açıkta bulunan elektrik kabloları uygun kablo kanalı, spiral boru veya koruyucu muhafaza içerisine alınmalı; kabloların dış etkenlerden ve mekanik hasarlardan korunması sağlanmalıdır.", "mevzuat": "Elektrik İç Tesisleri Yönetmeliği, Elektrik Tesislerinde Topraklamalar Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Acil çıkış kapılarının dışarıya doğru açılmadığı ve panik…", "konum": "", "termin": "", "tespit": "Acil çıkış kapılarının dışarıya doğru açılmadığı ve panik bar sisteminin bulunmadığı tespit edilmiştir.", "oneri": "Acil çıkış kapıları, tahliye yönünde dışarıya doğru açılacak şekilde düzenlenmeli ve acil durumlarda anahtar veya özel bir işlem gerektirmeden kolayca açılmasını sağlayan uygun panik bar sistemi ile donatılmalıdır.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik, Güvenlik ve Sağlık İşaretleri Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Acil çıkış yönlendirme levhasının yanlış yönü gösterdiği…", "konum": "", "termin": "", "tespit": "Acil çıkış yönlendirme levhasının yanlış yönü gösterdiği ve acil durumlarda çalışanların tahliyesini olumsuz etkileyebileceği tespit edilmiştir.", "oneri": "Acil çıkış yönlendirme levhası, güvenli tahliye güzergâhını gösterecek şekilde düzeltilmeli; yönlendirmelerin acil çıkış kapısına ve güvenli tahliye alanına doğru olduğu kontrol edilmelidir.", "mevzuat": "Güvenlik ve Sağlık İşaretleri Yönetmeliği, Binaların Yangından Korunması Hakkında Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Merdiven basamaklarında bulunan kaydırmaz bantların…", "konum": "", "termin": "", "tespit": "Merdiven basamaklarında bulunan kaydırmaz bantların deforme olduğu ve kayma riskine karşı yeterli koruma sağlamadığı tespit edilmiştir.", "oneri": "Deforme olmuş kaydırmaz bantlar yenileriyle değiştirilmeli, merdiven basamaklarının tamamında kaymayı önleyici uygulamaların sağlam ve kullanılabilir durumda olması sağlanmalıdır.", "mevzuat": "İşyeri Bina ve Eklentilerinde Alınacak Sağlık ve Güvenlik Önlemlerine İlişkin Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Elektrik tesisatında, elektrik kaçaklarına karşı koruma…", "konum": "", "termin": "", "tespit": "Elektrik tesisatında, elektrik kaçaklarına karşı koruma sağlayan 30 mA kaçak akım koruma rölesinin bulunmadığı tespit edilmiştir.", "oneri": "Elektrik tesisatına uygun özelliklerde 30 mA kaçak akım koruma rölesi takılmalı, montaj sonrasında rölenin açma akımı ve çalışma süresi yetkili kişilerce test edilerek çalışır durumda olduğu doğrulanmalıdır.", "mevzuat": "Elektrik İç Tesisleri Yönetmeliği, Elektrik Tesislerinde Topraklamalar Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Mevcut yangın merdivenlerinde, yangın anında dumanın…", "konum": "", "termin": "", "tespit": "Mevcut yangın merdivenlerinde, yangın anında dumanın merdiven kovasına girişini önlemeye yönelik basınçlandırma sisteminin bulunmadığı tespit edilmiştir.", "oneri": "Binanın kullanım amacı, yüksekliği ve onaylı yangın projesi dikkate alınarak yangın merdivenlerinde basınçlandırma sistemi gerekliliği değerlendirilmelidir. Mevzuat ve proje kapsamında gerekli olan merdivenlere uygun basınçlandırma sistemi tesis edilmeli ve sistemin çalışması test edilmelidir.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik."}, {"name": "Yangın pompası tesisatında, itfaiye araçlarından sisteme…", "konum": "", "termin": "", "tespit": "Yangın pompası tesisatında, itfaiye araçlarından sisteme su alınmasını ve gerektiğinde itfaiyeye su verilmesini sağlayacak bağlantı düzeninin bulunmadığı tespit edilmiştir.", "oneri": "Yangın tesisatı, itfaiye araçlarının su beslemesi yapabilmesine ve gerekli durumlarda tesisattan su alabilmesine imkân verecek şekilde, ilgili standart ve mevzuata uygun bağlantı noktalarıyla düzenlenmelidir. Projelendirme ve uygulama yetkili teknik kişilerce yapılmalı, sistemin uygunluğu kontrol edilmelidir.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik, ilgili yangın tesisatı standartları."}, {"name": "Elektrik panosunun içerisinde, enerjili bölümlere…", "konum": "", "termin": "", "tespit": "Elektrik panosunun içerisinde, enerjili bölümlere doğrudan teması önleyecek koruyucu kapağın bulunmadığı tespit edilmiştir.", "oneri": "Elektrik panosuna uygun koruyucu kapak takılmalı; enerjili bölümlere doğrudan temas riski ortadan kaldırılmalı ve pano yetkili elektrik personeli tarafından kontrol edilmelidir.", "mevzuat": "Elektrik İç Tesisleri Yönetmeliği, Elektrik Tesislerinde Topraklamalar Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Acil çıkış yönlendirme levhasının Türkçe olmadığı ve…", "konum": "", "termin": "", "tespit": "Acil çıkış yönlendirme levhasının Türkçe olmadığı ve mevzuata uygun şekilde düzenlenmediği tespit edilmiştir.", "oneri": "Acil çıkış levhası, mevzuata uygun sembol ve ifadeler içeren, çalışanlar tarafından kolayca anlaşılabilir Türkçe yönlendirme levhası ile değiştirilmelidir.", "mevzuat": "Güvenlik ve Sağlık İşaretleri Yönetmeliği, Binaların Yangından Korunması Hakkında Yönetmelik."}, {"name": "İlgili alana güvenli erişim sağlamak için uygun merdiven bulunmadığı", "konum": "", "termin": "", "tespit": "İlgili alana güvenli erişim sağlamak için uygun merdiven bulunmadığı tespit edilmiştir.", "oneri": "Alana güvenli erişim sağlamak amacıyla işe ve kullanım koşullarına uygun, sağlam ve güvenli bir merdiven temin edilerek kullanıma hazır bulundurulmalıdır.", "mevzuat": "İş Ekipmanlarının Kullanımında Sağlık ve Güvenlik Şartları Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Duman dedektörlerinin gösterge ışıklarının yanmadığı ve…", "konum": "", "termin": "", "tespit": "İş yerinde bulunan duman dedektörlerinin gösterge ışıklarının yanmadığı ve cihazların çalışır durumda olup olmadığının bilinmediği tespit edilmiştir.", "oneri": "Tüm duman dedektörleri ve bağlı oldukları yangın algılama sistemi yetkili teknik personel tarafından kontrol ve test edilmeli, çalışmadığı tespit edilen cihazların bakım ve onarımları yapılarak sistemin aktif ve çalışır durumda olması sağlanmalıdır.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu."}, {"name": "Elektrik panolarının önünde TS EN 61111 standardına uygun…", "konum": "", "termin": "", "tespit": "Elektrik panolarının önünde TS EN 61111 standardına uygun yalıtkan paspas bulunmadığı tespit edilmiştir.", "oneri": "Elektrik panolarının önüne elektrik çarpması riskini azaltmak amacıyla TS EN 61111 standardına uygun yalıtkan paspaslar yerleştirilmeli ve sürekli kullanılabilir durumda bulundurulmalıdır.", "mevzuat": "Elektrik Tesislerinde Topraklamalar Yönetmeliği, Elektrik İç Tesisleri Yönetmeliği, TS EN 61111"}, {"name": "Elektrik panolarının önünde TS EN 61111 standardına uygun yalıtkan… (2)", "konum": "", "termin": "", "tespit": "Elektrik panolarının önünde TS EN 61111 standardına uygun yalıtkan paspas bulunmadığı tespit edilmiştir.", "oneri": "Elektrik panolarının önüne elektrik çarpması riskini azaltmak amacıyla TS EN 61111 standardına uygun yalıtkan paspaslar yerleştirilmeli ve sürekli kullanılabilir durumda bulundurulmalıdır.", "mevzuat": "Elektrik Tesislerinde Topraklamalar Yönetmeliği, Elektrik İç Tesisleri Yönetmeliği, TS EN 61111"}, {"name": "Yangın söndürme tüplerinin yıllık periyodik kontrol…", "konum": "", "termin": "", "tespit": "Yangın söndürme tüplerinin yıllık periyodik kontrol sürelerinin geçtiği, tüplerin uygun yükseklikte monte edilmediği ve bulundukları noktaları gösteren işaret levhalarının bulunmadığı tespit edilmiştir.", "oneri": "Yangın söndürme tüplerinin yıllık periyodik bakım ve kontrolleri yetkili kuruluşlar tarafından yaptırılmalı, tüpler yerden yaklaşık 90 cm yükseklikte duvara sabitlenmeli ve bulundukları noktalar standartlara uygun yangın tüpü işaret levhaları ile işaretlenmelidir.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik, TS ISO 11602-2, İş Sağlığı ve Güvenliği İşaretleri Yönetmeliği"}, {"name": "Ilk yardım sertifikasına sahip yeterli sayıda çalışan bulunmadığı", "konum": "", "termin": "", "tespit": "İşyerinde ilk yardım sertifikasına sahip yeterli sayıda çalışan bulunmadığı tespit edilmiştir.", "oneri": "İşyerinin tehlike sınıfı ve çalışan sayısı dikkate alınarak yeterli sayıda personele Sağlık Bakanlığı onaylı ilk yardımcı eğitimi aldırılmalı ve sertifikalı ilk yardımcı görevlendirilmelidir.", "mevzuat": "İlk Yardım Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu"}, {"name": "Ecza dolabının içeriğinin eksik olduğu ve ilk yardım…", "konum": "", "termin": "", "tespit": "Ecza dolabının içeriğinin eksik olduğu ve ilk yardım malzemelerinin revizyona ihtiyaç duyduğu tespit edilmiştir.", "oneri": "Ecza dolabı güncel ilk yardım malzemeleri ile eksiksiz şekilde donatılmalı, son kullanma tarihleri düzenli olarak kontrol edilerek gerekli revizyonlar yapılmalıdır.", "mevzuat": "İlk Yardım Yönetmeliği"}, {"name": "Kullanılan mevcut merdivenin standartlara uygun olmadığı…", "konum": "", "termin": "", "tespit": "İşyerinde kullanılan mevcut merdivenin standartlara uygun olmadığı ve çalışanlar açısından düşme riski oluşturduğu tespit edilmiştir.", "oneri": "Mevcut merdiven kaldırılarak ilgili standartlara uygun, güvenli kullanım sağlayan yeni bir merdiven temin edilmeli ve kullanıma sunulmalıdır.", "mevzuat": "İş Ekipmanlarının Kullanımında Sağlık ve Güvenlik Şartları Yönetmeliği, İşyeri Bina ve Eklentileri Yönetmeliği"}, {"name": "Yangın söndürme tüplerinin uygun yükseklikte monte…", "konum": "", "termin": "", "tespit": "Yangın söndürme tüplerinin uygun yükseklikte monte edilmediği ve bulundukları noktaları gösteren işaret levhalarının bulunmadığı tespit edilmiştir.", "oneri": "Yangın söndürme tüpleri kolay ulaşılabilir noktalara yerden yaklaşık 90 cm yükseklikte duvara sabitlenmeli ve bulundukları yerler standartlara uygun yangın tüpü işaret levhaları ile işaretlenmelidir.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik, İş Sağlığı ve Güvenliği İşaretleri Yönetmeliği, TS ISO 11602-2"}, {"name": "İş ekipmanları, tesisatlar ve gerekli ölçümlere ilişkin…", "konum": "", "termin": "", "tespit": "İş ekipmanları, tesisatlar ve gerekli ölçümlere ilişkin yıllık periyodik kontrol ve ölçümlerin yaptırılmadığı veya uygunluk raporlarının bulunmadığı tespit edilmiştir.", "oneri": "İş ekipmanları, elektrik tesisatı, topraklama, paratoner, basınçlı kaplar, kaldırma-iletme ekipmanları ve mevzuat kapsamında gerekli tüm periyodik kontroller ile ölçümler akredite/yetkili kuruluşlar tarafından yaptırılmalı, düzenlenen uygunluk raporları muhafaza edilerek tarafımıza iletilmelidir.", "mevzuat": "İş Ekipmanlarının Kullanımında Sağlık ve Güvenlik Şartları Yönetmeliği, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu"}, {"name": "Noter onaylı İş Sağlığı ve Güvenliği Tespit ve Öneri…", "konum": "", "termin": "", "tespit": "Noter onaylı İş Sağlığı ve Güvenliği Tespit ve Öneri Defterinin bulunmadığı tespit edilmiştir.", "oneri": "Noter onaylı İş Sağlığı ve Güvenliği Tespit ve Öneri Defteri temin edilmeli ve mevzuata uygun şekilde düzenli olarak kullanılmalıdır.", "mevzuat": "6331 Sayılı İş Sağlığı ve Güvenliği Kanunu, İş Sağlığı ve Güvenliği Hizmetleri Yönetmeliği"}, {"name": "Ilk yardım çantasının bulunmadığı, uygun noktaya…", "konum": "", "termin": "", "tespit": "İşyerinde ilk yardım çantasının bulunmadığı, uygun noktaya yerleştirilmediği ve yerini gösteren işaret levhasının olmadığı tespit edilmiştir.", "oneri": "İlk yardım çantası temin edilmeli, kolay erişilebilir ve görünür bir noktaya monte edilmeli, bulunduğu yer standartlara uygun ilk yardım işaret levhası ile işaretlenmelidir.", "mevzuat": "İlk Yardım Yönetmeliği, İş Sağlığı ve Güvenliği İşaretleri Yönetmeliği"}, {"name": "Makinalara ait Türkçe kullanım talimatlarının bulunmadığı", "konum": "", "termin": "", "tespit": "Makinalara ait Türkçe kullanım talimatlarının bulunmadığı tespit edilmiştir.", "oneri": "Tüm makinalar için Türkçe kullanım talimatları hazırlanmalı ve çalışanların görebileceği uygun alanlara yerleştirilmelidir.", "mevzuat": "Makine Emniyeti Yönetmeliği, İş Ekipmanlarının Kullanımında Sağlık ve Güvenlik Şartları Yönetmeliği"}, {"name": "Gaz dedektörlerinin uygun noktalara yerleştirilmediği", "konum": "", "termin": "", "tespit": "Gaz dedektörlerinin uygun noktalara yerleştirilmediği tespit edilmiştir.", "oneri": "Gaz dedektörleri gazın özelliği ve riskli alanlar dikkate alınarak uygun noktalara yerleştirilmelidir.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik"}, {"name": "Açıkta elektrik kabloları bulunduğu", "konum": "", "termin": "", "tespit": "Açıkta elektrik kabloları bulunduğu tespit edilmiştir.", "oneri": "Tüm açıkta bulunan kablolar uygun kablo kanalları veya koruyucu sistemler içerisine alınmalıdır.", "mevzuat": "Elektrik İç Tesisleri Yönetmeliği"}, {"name": "Elektrik panolarına ait pano projelerinin bulunmadığı", "konum": "", "termin": "", "tespit": "Elektrik panolarına ait pano projelerinin bulunmadığı tespit edilmiştir.", "oneri": "Tüm elektrik panoları için pano projeleri hazırlanmalı ve ilgili alanlarda muhafaza edilmelidir.", "mevzuat": "Elektrik İç Tesisleri Yönetmeliği"}, {"name": "Duman dedektörlerinin çalışmadığı", "konum": "", "termin": "", "tespit": "İşyerinde bulunan duman dedektörlerinin çalışmadığı tespit edilmiştir.", "oneri": "Duman dedektörlerinin bakım ve fonksiyon testleri yapılmalı, arızalı olanlar onarılmalı veya yenileri ile değiştirilmelidir.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik"}, {"name": "İş ekipmanlarına ait Türkçe kullanım talimatlarının bulunmadığı", "konum": "", "termin": "", "tespit": "İş ekipmanlarına ait Türkçe kullanım talimatlarının bulunmadığı tespit edilmiştir.", "oneri": "Tüm iş ekipmanları için Türkçe kullanım talimatları hazırlanmalı veya temin edilmeli ve çalışanların kolayca görebileceği alanlara yerleştirilmelidir.", "mevzuat": "İş Ekipmanlarının Kullanımında Sağlık ve Güvenlik Şartları Yönetmeliği, Makine Emniyeti Yönetmeliği"}, {"name": "Asansör girişlerinde kullanım talimatı ve “Acil durumda…", "konum": "", "termin": "", "tespit": "Asansör girişlerinde kullanım talimatı ve “Acil durumda asansör kullanmayınız” uyarı levhalarının bulunmadığı tespit edilmiştir.", "oneri": "Asansör girişlerine kullanım talimatları ve acil durumlarda kullanım yasağını belirten uyarı levhaları yerleştirilmelidir.", "mevzuat": "Asansör İşletme ve Bakım Yönetmeliği"}, {"name": "Acil durum yönlendirme ve uyarı levhalarının yetersiz olduğu", "konum": "", "termin": "", "tespit": "İşyerinde acil durum yönlendirme ve uyarı levhalarının yetersiz olduğu tespit edilmiştir.", "oneri": "Acil durum yönlendirme ve uyarı levhaları riskli alanları ve kaçış güzergâhlarını kapsayacak şekilde yeterli sayıda, standartlara uygun ve görünür noktalara yerleştirilmelidir.", "mevzuat": "İş Sağlığı ve Güvenliği İşaretleri Yönetmeliği, Binaların Yangından Korunması Hakkında Yönetmelik"}, {"name": "Yangın hortumlarının uzunluğunu gösteren etiketlerin bulunmadığı", "konum": "", "termin": "", "tespit": "Yangın hortumlarının uzunluğunu gösteren etiketlerin bulunmadığı tespit edilmiştir.", "oneri": "Yangın hortumlarının uzunluk bilgileri ve gerekli kullanım bilgileri görünür şekilde etiketlenmelidir.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik"}, {"name": "Soğuk hava deposunda içeride personel bulunduğunu…", "konum": "", "termin": "", "tespit": "Soğuk hava deposunda içeride personel bulunduğunu gösteren uyarı sisteminin bulunmadığı tespit edilmiştir.", "oneri": "Soğuk hava deposu girişine içeride personel bulunduğunu gösteren sesli, ışıklı veya benzeri bir uyarı sistemi kurulmalıdır.", "mevzuat": "İşyeri Bina ve Eklentilerinde Alınacak Sağlık ve Güvenlik Önlemlerine İlişkin Yönetmelik"}, {"name": "Soğuk hava deposunda acil durum alarm butonunun…", "konum": "", "termin": "", "tespit": "Soğuk hava deposunda acil durum alarm butonunun bulunmadığı ve alarm sisteminin dışarıdan duyulabilir olmadığı tespit edilmiştir.", "oneri": "Soğuk hava deposuna acil durum alarm butonu yerleştirilmeli, alarm sistemi dışarıdan duyulabilir ve gerektiğinde görülebilir şekilde düzenlenmelidir.", "mevzuat": "İşyeri Bina ve Eklentilerinde Alınacak Sağlık ve Güvenlik Önlemlerine İlişkin Yönetmelik"}, {"name": "Yangın söndürme tüplerinin ulaşılabilir noktalarda…", "konum": "", "termin": "", "tespit": "Yangın söndürme tüplerinin ulaşılabilir noktalarda bulunmadığı ve uygun yükseklikte sabitlenmediği tespit edilmiştir.", "oneri": "Yangın tüpleri kolay erişilebilir noktalara yerleştirilmeli ve yaklaşık 90 cm yükseklikte duvara sabitlenmelidir.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik, TS ISO 11602-2"}, {"name": "Yangın söndürme tüpleri üzerindeki etiketlerin sökülmüş…", "konum": "", "termin": "", "tespit": "Yangın söndürme tüpleri üzerindeki etiketlerin sökülmüş olduğu, kullanım talimatlarının, cihaz bilgilerinin ve kontrol etiketlerinin bulunmadığı tespit edilmiştir.", "oneri": "Yangın söndürme tüplerinin üzerinde kullanım talimatları, cihaz bilgileri ve güncel kontrol etiketleri eksiksiz olarak bulundurulmalıdır.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik, TS ISO 11602-2"}, {"name": "Duman dedektörleri ve gaz dedektörlerinin sayısının…", "konum": "", "termin": "", "tespit": "Duman dedektörleri ve gaz dedektörlerinin sayısının yetersiz olduğu veya riskli alanları kapsamadığı tespit edilmiştir.", "oneri": "Duman ve gaz dedektörleri risk değerlendirmesine uygun olarak tüm gerekli alanları kapsayacak şekilde artırılmalıdır.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik"}, {"name": "Hamur makinesinin koruyucu kapağına ait emniyet kilitleme…", "konum": "", "termin": "", "tespit": "Hamur makinesinin koruyucu kapağına ait emniyet kilitleme sisteminin aktif olmadığı tespit edilmiştir.", "oneri": "Koruyucu kapağın açılması durumunda makinenin çalışmasını durduracak emniyet kilitleme sistemi aktif hale getirilmelidir.", "mevzuat": "Makine Emniyeti Yönetmeliği, İş Ekipmanlarının Kullanımında Sağlık ve Güvenlik Şartları Yönetmeliği"}, {"name": "Basınçlı kapların sabitlenmediği", "konum": "", "termin": "", "tespit": "Basınçlı kapların sabitlenmediği tespit edilmiştir.", "oneri": "Tüm basınçlı kaplar devrilmeye karşı uygun yöntemlerle sabitlenmelidir.", "mevzuat": "İş Ekipmanlarının Kullanımında Sağlık ve Güvenlik Şartları Yönetmeliği"}, {"name": "Genel temizlik ve düzenin yeterli seviyede olmadığı", "konum": "", "termin": "", "tespit": "İşyerinde genel temizlik ve düzenin yeterli seviyede olmadığı tespit edilmiştir.", "oneri": "Çalışma alanlarında düzenli temizlik yapılmalı, gereksiz malzemeler kaldırılmalı ve düzenli istifleme sağlanmalıdır.", "mevzuat": "İşyeri Bina ve Eklentilerinde Alınacak Sağlık ve Güvenlik Önlemlerine İlişkin Yönetmelik"}, {"name": "Raflarda azami yük kapasite etiketlerinin bulunmadığı", "konum": "", "termin": "", "tespit": "Raflarda azami yük kapasite etiketlerinin bulunmadığı tespit edilmiştir.", "oneri": "Raf sistemlerine taşıma kapasitesini gösteren azami yük etiketleri yerleştirilmelidir.", "mevzuat": "İşyeri Bina ve Eklentileri Yönetmeliği"}, {"name": "Acil çıkış kapılarının dışa doğru açılmadığı ve kilitli tutulduğu", "konum": "", "termin": "", "tespit": "Acil çıkış kapılarının dışa doğru açılmadığı ve kilitli tutulduğu tespit edilmiştir.", "oneri": "Acil çıkış kapıları dışa doğru açılır hale getirilmeli, kaçışı engelleyecek kilit ve benzeri uygulamalar kaldırılmalıdır.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik, TS EN 1125"}, {"name": "İş ekipmanlarını kullanan çalışanların uygun kişisel…", "konum": "", "termin": "", "tespit": "İş ekipmanlarını kullanan çalışanların uygun kişisel koruyucu donanımları kullanmadığı veya yeterli KKD temininin sağlanmadığı tespit edilmiştir.", "oneri": "Çalışanlara yaptıkları işe uygun kişisel koruyucu donanımlar temin edilmeli, kullanımları denetlenmeli ve gerekli eğitimler verilmelidir.", "mevzuat": "Kişisel Koruyucu Donanımların İşyerlerinde Kullanılması Hakkında Yönetmelik, 6331 Sayılı İş Sağlığı ve Güvenliği Kanunu"}, {"name": "Çalışma alanlarının ergonomik açıdan yetersiz olduğu", "konum": "", "termin": "", "tespit": "Çalışma alanlarının ergonomik açıdan yetersiz olduğu tespit edilmiştir.", "oneri": "Çalışma alanları çalışanların fiziksel yükünü azaltacak, uygun duruş ve hareket imkânı sağlayacak şekilde ergonomik kriterlere göre düzenlenmelidir.", "mevzuat": "6331 Sayılı İş Sağlığı ve Güvenliği Kanunu, İşyeri Bina ve Eklentileri Yönetmeliği"}, {"name": "İş ekipmanlarının çalışma alanı içerisinde uygun konumlandırılmadığı", "konum": "", "termin": "", "tespit": "İş ekipmanlarının çalışma alanı içerisinde uygun konumlandırılmadığı tespit edilmiştir.", "oneri": "İş ekipmanları çalışma akışını engellemeyecek, güvenli kullanım sağlayacak ve acil durumlarda erişimi kısıtlamayacak şekilde uygun noktalara yerleştirilmelidir.", "mevzuat": "İş Ekipmanlarının Kullanımında Sağlık ve Güvenlik Şartları Yönetmeliği"}, {"name": "Forklift kullanan personelin gerekli ehliyet (G sınıfı)…", "konum": "", "termin": "", "tespit": "Forklift kullanan personelin gerekli ehliyet (G sınıfı) ve mesleki yeterlilik belgelerine sahip olmadığı, forklift yollarının belirlenmediği ve çalışma alanlarında uyarı levhalarının bulunmadığı tespit edilmiştir.", "oneri": "Forklift operatörlerinin G sınıfı ehliyet ve mesleki yeterlilik belgesi alması sağlanmalı, forklift yolları belirlenmeli ve çalışma alanları uygun uyarı levhaları ile işaretlenmelidir.", "mevzuat": "İş Ekipmanlarının Kullanımında Sağlık ve Güvenlik Şartları Yönetmeliği, Karayolları Trafik Yönetmeliği"}, {"name": "Acil çıkış levhalarının bulunmadığı ve acil çıkış…", "konum": "", "termin": "", "tespit": "Acil çıkış levhalarının bulunmadığı ve acil çıkış aydınlatma armatürlerinin olmadığı tespit edilmiştir.", "oneri": "Acil çıkış yönlendirme levhaları standartlara uygun şekilde yerleştirilmeli ve acil durum aydınlatma armatürleri kurulmalıdır.", "mevzuat": "İş Sağlığı ve Güvenliği İşaretleri Yönetmeliği, Binaların Yangından Korunması Hakkında Yönetmelik"}, {"name": "Acil çıkış kapısının dışa doğru açılmadığı, panik bar…", "konum": "", "termin": "", "tespit": "Acil çıkış kapısının dışa doğru açılmadığı, panik bar sisteminin bulunmadığı ve acil çıkış aydınlatmasının olmadığı tespit edilmiştir.", "oneri": "Acil çıkış kapısı dışa doğru açılır hale getirilmeli, panik bar sistemi kurulmalı ve acil durum aydınlatma sistemi tesis edilmelidir.", "mevzuat": "Binaların Yangından Korunması Hakkında Yönetmelik, TS EN 1125"}];
+        function sortTemplates() {
+            customTemplates.sort((a, b) => a.name.localeCompare(b.name, 'tr', { sensitivity: 'base' }));
+        }
+        function populateTemplateSelect() {
+            sortTemplates();
+            const select = document.getElementById('templateSelect');
+            select.innerHTML = '<option value="">-- Hazır Şablon Seçmek İçin Tıklayın --</option>';
+            customTemplates.forEach((t, index) => {
+                const opt = document.createElement('option');
+                opt.value = index;
+                opt.innerText = t.name;
+                select.appendChild(opt);
+            });
+        }
+        function loadTemplate(index) {
+            if (index === "") return;
+            const t = customTemplates[index];
+            if (!t) return;
+            document.getElementById('konumBolum').value = t.konum || '';
+            document.getElementById('terminSuresi').value = t.termin || '';
+            document.getElementById('tespit').value = t.tespit || '';
+            document.getElementById('oneri').value = t.oneri || '';
+            document.getElementById('mevzuat').value = t.mevzuat || '';
+        }
+        async function saveCurrentAsTemplate() {
+            const konum = document.getElementById('konumBolum').value.trim();
+            const termin = document.getElementById('terminSuresi').value.trim();
+            const tespit = document.getElementById('tespit').value.trim();
+            const oneri = document.getElementById('oneri').value.trim();
+            const mevzuat = document.getElementById('mevzuat').value.trim();
+            if (!tespit || !oneri) {
+                alert('Lütfen şablon olarak kaydetmek için en az "Tespit" ve "Önlem" alanlarını doldurun!');
+                return;
+            }
+            let templateName = prompt("Bu şablona kısa bir isim verin:", konum ? konum : "Yeni Şablon");
+            if (!templateName) return;
+            const newTemplate = { name: templateName, konum, termin, tespit, oneri, mevzuat };
+            customTemplates.push(newTemplate);
+            sortTemplates();
+            await dbSet('isg_custom_templates', customTemplates);
+            populateTemplateSelect();
+            const newIndex = customTemplates.findIndex(t => t.name === templateName);
+            if (newIndex !== -1) {
+                document.getElementById('templateSelect').value = newIndex;
+            }
+            alert('Yeni şablon başarıyla kaydedildi ve otomatik sıralandı!');
+        }
+        async function updateSelectedTemplate() {
+            const select = document.getElementById('templateSelect');
+            const index = select.value;
+            if (index === "") {
+                alert('Lütfen güncellemek için listeden bir şablon seçin!');
+                return;
+            }
+            const konum = document.getElementById('konumBolum').value.trim();
+            const termin = document.getElementById('terminSuresi').value.trim();
+            const tespit = document.getElementById('tespit').value.trim();
+            const oneri = document.getElementById('oneri').value.trim();
+            const mevzuat = document.getElementById('mevzuat').value.trim();
+            if (!tespit || !oneri) {
+                alert('Güncelleme için formda "Tespit" ve "Önlem" alanları dolu olmalıdır!');
+                return;
+            }
+            let currentName = customTemplates[index].name;
+            let newName = prompt("Şablon adını güncelleyin:", currentName);
+            if (!newName) return;
+            customTemplates[index] = { name: newName, konum, termin, tespit, oneri, mevzuat };
+            sortTemplates();
+            await dbSet('isg_custom_templates', customTemplates);
+            populateTemplateSelect();
+            const updatedIndex = customTemplates.findIndex(t => t.name === newName);
+            if (updatedIndex !== -1) {
+                document.getElementById('templateSelect').value = updatedIndex;
+            }
+            alert('Şablon başarıyla güncellendi ve sıralandı!');
+        }
+        async function deleteSelectedTemplate() {
+            const select = document.getElementById('templateSelect');
+            const index = select.value;
+            if (index === "") {
+                alert('Lütfen silmek için listeden bir şablon seçin!');
+                return;
+            }
+            if (confirm(`"${customTemplates[index].name}" adlı şablonu silmek istediğinize emin misiniz?`)) {
+                customTemplates.splice(index, 1);
+                sortTemplates();
+                await dbSet('isg_custom_templates', customTemplates);
+                populateTemplateSelect();
+                resetFindingForm();
+                alert('Şablon silindi.');
+            }
+        }
+        let reports = [];
+        let activeReportId = null;
+        let currentImages = [];
+        window.addEventListener('DOMContentLoaded', async () => {
+            await initDB();
+            await requestPersistentStorage();
+            let savedTemplates = await dbGet('isg_custom_templates');
+            if (!savedTemplates) {
+                const legacyTemplates = localStorage.getItem('isg_custom_templates');
+                if (legacyTemplates) {
+                    savedTemplates = JSON.parse(legacyTemplates);
+                    await dbSet('isg_custom_templates', savedTemplates);
+                }
+            }
+            if (savedTemplates && savedTemplates.length > 0) {
+                customTemplates = savedTemplates;
+            }
+            try {
+                const seeded = (await dbGet('isg_presets_seeded_v1')) || [];
+                const fresh = PRESET_TEMPLATES.filter(p => !seeded.includes(p.name));
+                if (fresh.length) {
+                    fresh.forEach(p => { if (!customTemplates.some(t => t.name === p.name)) customTemplates.push(Object.assign({}, p)); });
+                    await dbSet('isg_custom_templates', customTemplates);
+                    await dbSet('isg_presets_seeded_v1', PRESET_TEMPLATES.map(p => p.name));
+                }
+            } catch (e) {}
+            sortTemplates();
+            populateTemplateSelect();
+            let savedReports = await dbGet('isg_saha_denetim_reports');
+            if (!savedReports) {
+                const legacyReports = localStorage.getItem('isg_saha_denetim_reports');
+                if (legacyReports) {
+                    savedReports = JSON.parse(legacyReports);
+                    await dbSet('isg_saha_denetim_reports', savedReports);
+                }
+            }
+            reports = savedReports || [];
+            if (reports.length === 0) {
+                await createNewReport();
+            } else {
+                activeReportId = reports[0].id;
+                renderReportList();
+                loadActiveReport();
+            }
+        });
+        async function saveToStorage() {
+            await dbSet('isg_saha_denetim_reports', reports);
+        }
+        async function createNewReport() {
+            let nextIdNum = 1;
+            if (reports.length > 0) {
+                const maxId = reports.reduce((max, r) => {
+                    let num = parseInt(r.customId.replace('R-', '')) || 0;
+                    return num > max ? num : max;
+                }, 0);
+                nextIdNum = maxId + 1;
+            }
+            const customId = 'R-' + String(nextIdNum).padStart(4, '0');
+            const newRep = {
+                id: Date.now().toString(),
+                customId: customId,
+                denetimiYapanFirma: '',
+                denetlenenFirma: '',
+                firmaAdresi: '',
+                denetimTarihi: new Date().toISOString().split('T')[0],
+                isgUzmani: '',
+                uzmanlikSinifi: 'C SINIFI İŞ GÜVENLİĞİ UZMANI',
+                sgkSicilNo: '',
+                isyeriYetkilisi: '',
+                findings: []
+            };
+            reports.unshift(newRep);
+            activeReportId = newRep.id;
+            await saveToStorage();
+            renderReportList();
+            loadActiveReport();
+            resetFindingForm();
+        }
+        function renderReportList() {
+            const listEl = document.getElementById('reportList');
+            listEl.innerHTML = '';
+            reports.forEach(rep => {
+                const li = document.createElement('li');
+                li.className = `report-item ${rep.id === activeReportId ? 'active' : ''}`;
+                li.onclick = () => {
+                    switchReport(rep.id);
+                    closeSidebarOnMobile();
+                };
+                const titleText = rep.denetlenenFirma ? rep.denetlenenFirma : 'Yeni Denetim Raporu';
+                li.innerHTML = `
+                    <div class="info">
+                        <span class="id-tag">${rep.customId}</span>
+                        <span class="title">${titleText}</span>
+                    </div>
+                    <button class="delete-btn" onclick="event.stopPropagation(); deleteReport('${rep.id}')">&times;</button>
+                `;
+                listEl.appendChild(li);
+            });
+        }
+        function switchReport(id) {
+            activeReportId = id;
+            renderReportList();
+            loadActiveReport();
+            resetFindingForm();
+        }
+        async function deleteReport(id) {
+            if (reports.length <= 1) {
+                alert('En az bir rapor kalmalıdır!');
+                return;
+            }
+            if (confirm('Bu raporu silmek istediğinize emin misiniz?')) {
+                reports = reports.filter(r => r.id !== id);
+                await saveToStorage();
+                activeReportId = reports[0].id;
+                renderReportList();
+                loadActiveReport();
+                resetFindingForm();
+            }
+        }
+        function getActiveReport() {
+            return reports.find(r => r.id === activeReportId);
+        }
+        function loadActiveReport() {
+            const rep = getActiveReport();
+            if (!rep) return;
+            document.getElementById('denetimiYapanFirma').value = rep.denetimiYapanFirma || '';
+            document.getElementById('denetlenenFirma').value = rep.denetlenenFirma || '';
+            document.getElementById('firmaAdresi').value = rep.firmaAdresi || '';
+            document.getElementById('denetimTarihi').value = rep.denetimTarihi || '';
+            document.getElementById('isgUzmani').value = rep.isgUzmani || '';
+            document.getElementById('uzmanlikSinifi').value = rep.uzmanlikSinifi || '';
+            document.getElementById('sgkSicilNo').value = rep.sgkSicilNo || '';
+            document.getElementById('isyeriYetkilisi').value = rep.isyeriYetkilisi || '';
+            document.getElementById('activeReportIdDisplay').innerText = `ID: ${rep.customId}`;
+            renderFindings();
+        }
+        async function updateReportMeta() {
+            const rep = getActiveReport();
+            if (!rep) return;
+            rep.denetimiYapanFirma = document.getElementById('denetimiYapanFirma').value;
+            rep.denetlenenFirma = document.getElementById('denetlenenFirma').value;
+            rep.firmaAdresi = document.getElementById('firmaAdresi').value;
+            rep.denetimTarihi = document.getElementById('denetimTarihi').value;
+            rep.isgUzmani = document.getElementById('isgUzmani').value;
+            rep.uzmanlikSinifi = document.getElementById('uzmanlikSinifi').value;
+            rep.sgkSicilNo = document.getElementById('sgkSicilNo').value;
+            rep.isyeriYetkilisi = document.getElementById('isyeriYetkilisi').value;
+            await saveToStorage();
+            renderReportList();
+        }
+        // Çekilen fotoğrafı telefonun Dosyalar / İndirilenler klasörüne orijinal kalitede indirir
+        function savePhotoToPhone(fileOrDataUrl, customName) {
+            try {
+                const rep = getActiveReport();
+                const repNo = rep ? rep.customId : 'Rapor';
+                const konumInput = document.getElementById('konumBolum').value.trim();
+                const cleanKonum = konumInput ? '_' + konumInput.replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ]/g, '_').substring(0, 20) : '';
+                const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                const fileName = customName || `${repNo}${cleanKonum}_${timestamp}.jpg`;
+                if (fileOrDataUrl instanceof File) {
+                    const url = URL.createObjectURL(fileOrDataUrl);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 5000);
+                } else if (typeof fileOrDataUrl === 'string') {
+                    const a = document.createElement('a');
+                    a.href = fileOrDataUrl;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }
+            } catch (err) {
+                console.error("Fotoğraf telefona kaydedilirken hata:", err);
+            }
+        }
+        function compressImage(file, maxWidth = 1280, quality = 0.85) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        let width = img.width;
+                        let height = img.height;
+                        if (width > maxWidth) {
+                            height = Math.round((height * maxWidth) / width);
+                            width = maxWidth;
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    };
+                    img.onerror = () => resolve(event.target.result);
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+        async function handleImages(files, isFromCamera = false) {
+            const autoSave = document.getElementById('autoSaveCameraPhoto').checked;
+            for (const file of Array.from(files)) {
+                if (file.type.startsWith('image/')) {
+                    // Kameradan çekildiyse ve otomatik kaydetme açıksa doğrudan telefona orijinal halini indir
+                    if (isFromCamera && autoSave) {
+                        savePhotoToPhone(file);
+                    }
+                    const optimizedDataUrl = await compressImage(file);
+                    currentImages.push(optimizedDataUrl);
+                    renderPreviews();
+                }
+            }
+            document.getElementById('cameraInput').value = '';
+            document.getElementById('galleryInput').value = '';
+            document.getElementById('extraGalleryInput').value = '';
+        }
+        function downloadPreviewPhoto(idx) {
+            const src = currentImages[idx];
+            if (src) {
+                savePhotoToPhone(src);
+            }
+        }
+        function downloadFindingPhoto(findingId, imgIdx) {
+            const rep = getActiveReport();
+            if (!rep) return;
+            const f = rep.findings.find(item => item.id == findingId);
+            if (f && f.images && f.images[imgIdx]) {
+                const repNo = rep.customId || 'Rapor';
+                const cleanKonum = f.konumBolum ? '_' + f.konumBolum.replace(/[^a-zA-Z0-9ğüşıöçĞÜŞİÖÇ]/g, '_').substring(0, 20) : '';
+                savePhotoToPhone(f.images[imgIdx], `${repNo}${cleanKonum}_foto${imgIdx + 1}.jpg`);
+            }
+        }
+        function renderPreviews() {
+            const previewEl = document.getElementById('imagePreview');
+            previewEl.innerHTML = '';
+            currentImages.forEach((src, idx) => {
+                const thumb = document.createElement('div');
+                thumb.className = 'preview-thumb';
+                thumb.innerHTML = `
+                    <img src="${src}">
+                    <button class="remove-img" type="button" title="Sil" onclick="removePreview(${idx})">&times;</button>
+                    <button class="download-img" type="button" title="Telefona Kaydet" onclick="downloadPreviewPhoto(${idx})">⬇️</button>
+                `;
+                previewEl.appendChild(thumb);
+            });
+        }
+        function removePreview(idx) {
+            currentImages.splice(idx, 1);
+            renderPreviews();
+        }
+        async function saveFinding(e) {
+            e.preventDefault();
+            const rep = getActiveReport();
+            if (!rep) return;
+            const editId = document.getElementById('editingFindingId').value;
+            if (editId) {
+                const findingIndex = rep.findings.findIndex(f => f.id == editId);
+                if (findingIndex !== -1) {
+                    rep.findings[findingIndex].konumBolum = document.getElementById('konumBolum').value;
+                    rep.findings[findingIndex].terminSuresi = document.getElementById('terminSuresi').value;
+                    rep.findings[findingIndex].tespit = document.getElementById('tespit').value;
+                    rep.findings[findingIndex].oneri = document.getElementById('oneri').value;
+                    rep.findings[findingIndex].mevzuat = document.getElementById('mevzuat').value;
+                    rep.findings[findingIndex].images = [...currentImages];
+                }
+            } else {
+                const newFinding = {
+                    id: Date.now(),
+                    konumBolum: document.getElementById('konumBolum').value,
+                    terminSuresi: document.getElementById('terminSuresi').value,
+                    tespit: document.getElementById('tespit').value,
+                    oneri: document.getElementById('oneri').value,
+                    mevzuat: document.getElementById('mevzuat').value,
+                    images: [...currentImages]
+                };
+                rep.findings.push(newFinding);
+            }
+            await saveToStorage();
+            resetFindingForm();
+            renderFindings();
+        }
+        function editFinding(findingId) {
+            const rep = getActiveReport();
+            if (!rep) return;
+            const f = rep.findings.find(item => item.id == findingId);
+            if (!f) return;
+            document.getElementById('editingFindingId').value = f.id;
+            document.getElementById('konumBolum').value = f.konumBolum || '';
+            document.getElementById('terminSuresi').value = f.terminSuresi || '';
+            document.getElementById('tespit').value = f.tespit;
+            document.getElementById('oneri').value = f.oneri;
+            document.getElementById('mevzuat').value = f.mevzuat || '';
+            currentImages = [...(f.images || [])];
+            renderPreviews();
+            document.getElementById('formCardTitle').innerText = 'Bulguyu Düzenle';
+            document.getElementById('saveFindingBtn').innerText = '💾 DEĞİŞİKLİKLERİ KAYDET';
+            document.getElementById('cancelEditBtn').style.display = 'inline-block';
+            document.getElementById('findingForm').scrollIntoView({ behavior: 'smooth' });
+        }
+        function resetFindingForm() {
+            document.getElementById('findingForm').reset();
+            document.getElementById('autoSaveCameraPhoto').checked = true;
+            document.getElementById('editingFindingId').value = '';
+            document.getElementById('templateSelect').selectedIndex = 0;
+            currentImages = [];
+            document.getElementById('imagePreview').innerHTML = '';
+            document.getElementById('formCardTitle').innerText = 'Bulgu / Uygunsuzluk Ekle';
+            document.getElementById('saveFindingBtn').innerText = '💾 BULGUYU KAYDET VE LİSTEYE EKLE';
+            document.getElementById('cancelEditBtn').style.display = 'none';
+        }
+        async function deleteFinding(findingId) {
+            const rep = getActiveReport();
+            if (!rep) return;
+            if (confirm('Bu bulguyu silmek istediğinize emin misiniz?')) {
+                rep.findings = rep.findings.filter(f => f.id !== findingId);
+                await saveToStorage();
+                renderFindings();
+                if (document.getElementById('editingFindingId').value == findingId) {
+                    resetFindingForm();
+                }
+            }
+        }
+        function renderFindings() {
+            const rep = getActiveReport();
+            const container = document.getElementById('findingsContainer');
+            container.innerHTML = '';
+            if (!rep || rep.findings.length === 0) {
+                container.innerHTML = '<p style="color: #64748b; font-style: italic;">Henüz bulgu eklenmemiş. Yukarıdaki formdan veya şablonlardan ekleyebilirsiniz.</p>';
+                return;
+            }
+            rep.findings.forEach((f, idx) => {
+                let imgHtml = '';
+                if (f.images && f.images.length > 0) {
+                    imgHtml = `<div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">` +
+                        f.images.map((img, iIdx) => `
+                            <div style="position:relative; width:65px; height:65px;">
+                                <img src="${img}" style="width:100%; height:100%; object-fit:cover; border-radius:4px; border:1px solid #ccc;">
+                                <button type="button" title="Fotoğrafı Telefona İndir" onclick="downloadFindingPhoto(${f.id}, ${iIdx})" style="position:absolute; bottom:2px; right:2px; background:rgba(30,58,138,0.9); color:white; border:none; border-radius:3px; padding:1px 4px; font-size:9px; cursor:pointer;">⬇️</button>
+                            </div>
+                        `).join('') +
+                        `</div>`;
+                }
+                const card = document.createElement('div');
+                card.className = 'finding-card';
+                card.innerHTML = `
+                    <div style="font-weight:bold; color:var(--primary); width:35px;">#${String(idx+1).padStart(2, '0')}</div>
+                    <div class="finding-content">
+                        <div style="display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+                            <div class="finding-meta"><strong>Konum / Bölüm:</strong> ${f.konumBolum || '-'}</div>
+                            <div class="finding-meta" style="color: #d97706;"><strong>Termin Süresi:</strong> ${f.terminSuresi || '-'}</div>
+                        </div>
+                        <div><strong>Tespit:</strong> ${f.tespit}</div>
+                        <div><strong>Alınması Gereken Önlem:</strong> ${f.oneri}</div>
+                        <div class="finding-meta"><strong>Yasal Dayanak:</strong> ${f.mevzuat || '-'}</div>
+                        ${imgHtml}
+                    </div>
+                    <div class="finding-actions">
+                        <button class="edit-finding" onclick="editFinding(${f.id})">Düzenle</button>
+                        <button class="delete-finding" onclick="deleteFinding(${f.id})">Sil</button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+        function preparePrintData() {
+            const rep = getActiveReport();
+            if (!rep) return;
+            document.getElementById('p_raporNo').innerText = rep.customId;
+            document.getElementById('p_denetimiYapanFirma').innerText = rep.denetimiYapanFirma || '-';
+            document.getElementById('p_denetlenenFirma').innerText = rep.denetlenenFirma || '-';
+            document.getElementById('p_firmaAdresi').innerText = rep.firmaAdresi || '-';
+            document.getElementById('p_denetimTarihi').innerText = rep.denetimTarihi ? rep.denetimTarihi.split('-').reverse().join(' / ') : '-';
+            document.getElementById('p_isgUzmani').innerText = rep.isgUzmani || '-';
+            document.getElementById('p_uzmanlikSinifi').innerText = rep.uzmanlikSinifi || '-';
+            document.getElementById('p_sgkSicilNo').innerText = rep.sgkSicilNo || '-';
+            document.getElementById('p_isyeriYetkilisi').innerText = rep.isyeriYetkilisi || '-';
+            const container = document.getElementById('printFindingsContainer');
+            container.innerHTML = '';
+            if (rep.findings.length === 0) {
+                container.innerHTML = `<p style="text-align:center; padding: 20px;">Bu raporda kayıtlı bulgu bulunmamaktadır.</p>`;
+                return;
+            }
+            rep.findings.forEach((f, idx) => {
+                let imgTags = '';
+                if (f.images && f.images.length > 0) {
+                    imgTags = `<div class="print-img-container">` + f.images.map(img => `<img src="${img}">`).join('') + `</div>`;
+                } else {
+                    imgTags = `<div style="font-size: 0.8rem; color: #777; font-style: italic; margin-top: 4px;">Fotoğraf Eklenmemiş</div>`;
+                }
+                const box = document.createElement('div');
+                box.className = 'print-finding-box';
+                box.innerHTML = `
+                    <div class="print-finding-title">
+                        <span>BULGU / TESPİT NO: ${String(idx + 1).padStart(2, '0')}</span>
+                    </div>
+                    <div class="print-finding-row"><strong>Konum / Bölüm:</strong> ${f.konumBolum || '-'}</div>
+                    <div class="print-finding-row" style="color: #b45309;"><strong>Termin Süresi:</strong> ${f.terminSuresi || '-'}</div>
+                    <div class="print-finding-row"><strong>Tespit:</strong> ${f.tespit}</div>
+                    <div class="print-finding-row"><strong>Alınan Önlem:</strong> ${f.oneri}</div>
+                    <div class="print-finding-row"><strong>Yasal Dayanak:</strong> ${f.mevzuat || '-'}</div>
+                    <div class="print-finding-row" style="margin-top:8px;"><strong>Fotoğraflar:</strong><br>${imgTags}</div>
+                `;
+                container.appendChild(box);
+            });
+        }
+        function printReport() {
+            preparePrintData();
+            window.print();
+        }
+        function downloadWord() {
+            preparePrintData();
+            const printArea = document.getElementById('printArea');
+            printArea.style.display = 'block';
+            const contentHTML = printArea.innerHTML;
+            printArea.style.display = 'none';
+            const wrappedHTML = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset='utf-8'><title></title></head>
+                <body style="font-family: Arial, sans-serif;">
+                    ${contentHTML}
+                </body>
+                </html>
+            `;
+            if (typeof htmlDocx !== 'undefined' && typeof saveAs !== 'undefined') {
+                const converted = htmlDocx.asBlob(wrappedHTML);
+                const rep = getActiveReport();
+                const fileName = (rep.denetlenenFirma ? rep.denetlenenFirma.replace(/[^a-z0-9]/gi, '_').toLowerCase() : 'saha_denetim') + '_raporu.docx';
+                saveAs(converted, fileName);
+            } else {
+                alert('Word indirme kütüphanesi yüklenemedi.');
+            }
+        }
+    </script>
+<script>(function(){var w;addEventListener("beforeprint",function(){var a=document.getElementById("printArea");if(!a||w)return;w=document.createElement("table");w.style.cssText="width:100%;border-collapse:collapse";w.innerHTML='<thead><tr><td style="height:14mm;padding:0"></td></tr></thead><tbody><tr><td style="padding:0"></td></tr></tbody>';a.parentNode.insertBefore(w,a);w.querySelector("tbody td").appendChild(a)});addEventListener("afterprint",function(){if(!w)return;var a=document.getElementById("printArea");w.parentNode.insertBefore(a,w);w.remove();w=null})})();</script></body>
+</html>
